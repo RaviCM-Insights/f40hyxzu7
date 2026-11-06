@@ -1,0 +1,124 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: personal_assistant
+      POSTGRES_USER: assistant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-assistant}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U assistant -d personal_assistant"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      assistant_private:
+        ipv4_address: 172.29.255.4
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+
+  api:
+    build:
+      context: ./apps/api
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      SECRET_KEY: ${SECRET_KEY:-development-only-change-this-secret-key-123456}
+      DATABASE_URL: postgresql+psycopg://assistant:${POSTGRES_PASSWORD:-assistant}@db:5432/personal_assistant
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
+      PASSWORD_RESET_TOKEN_TTL_MINUTES: ${PASSWORD_RESET_TOKEN_TTL_MINUTES:-30}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_EMAIL: ${SMTP_FROM_EMAIL:-}
+      SMTP_USE_SSL: ${SMTP_USE_SSL:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-10}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      API_CORS_ORIGINS: "${API_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      API_ALLOWED_HOSTS: "${API_ALLOWED_HOSTS:-api,localhost,127.0.0.1}"
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-172.29.255.3}"
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_COOKIE_SAMESITE: ${AUTH_COOKIE_SAMESITE:-lax}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-1048576}
+      VOICE_MAX_UPLOAD_BYTES: ${VOICE_MAX_UPLOAD_BYTES:-2097152}
+      MAX_CHAT_REQUESTS_PER_MINUTE: ${MAX_CHAT_REQUESTS_PER_MINUTE:-10}
+      MAX_CHAT_REQUESTS_PER_DAY: ${MAX_CHAT_REQUESTS_PER_DAY:-100}
+      MAX_TOOL_REQUESTS_PER_MINUTE: ${MAX_TOOL_REQUESTS_PER_MINUTE:-30}
+      MAX_UPLOAD_REQUESTS_PER_HOUR: ${MAX_UPLOAD_REQUESTS_PER_HOUR:-20}
+      MAX_VOICE_REQUESTS_PER_MINUTE: ${MAX_VOICE_REQUESTS_PER_MINUTE:-20}
+      MAX_DOCUMENT_COUNT: ${MAX_DOCUMENT_COUNT:-100}
+      MAX_DOCUMENT_STORAGE_BYTES: ${MAX_DOCUMENT_STORAGE_BYTES:-26214400}
+      LLM_MAX_OUTPUT_TOKENS: ${LLM_MAX_OUTPUT_TOKENS:-2048}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Asia/Kolkata}
+      NVIDIA_ASR_URL: ${NVIDIA_ASR_URL:-https://71203149-d3b7-4460-8231-1be2543a1fca.invocation.api.nvcf.nvidia.com/v1/audio/transcriptions}
+      NVIDIA_TTS_BASE_URL: ${NVIDIA_TTS_BASE_URL:-https://877104f7-e885-42b9-8de8-f6e4c6303969.invocation.api.nvcf.nvidia.com/v1/audio}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      assistant_private:
+        ipv4_address: 172.29.255.2
+      provider_egress: {}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: "1.5"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: /api
+        API_INTERNAL_URL: http://api:8000
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      NEXT_PUBLIC_API_BASE_URL: /api
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      assistant_private:
+        ipv4_address: 172.29.255.3
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: "1.0"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  postgres_data:
+
+networks:
+  assistant_private:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.255.0/24
+  provider_egress: {}
+

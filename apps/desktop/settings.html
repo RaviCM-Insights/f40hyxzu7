@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI provider settings</title>
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">PERSONAL AI ASSISTANT</p>
+      <h1>AI provider key</h1>
+      <p class="description">The NVIDIA key is encrypted with Windows secure storage on this account. It is not added to the installer or project files.</p>
+      <form id="key-form">
+        <label for="api-key">NVIDIA API key</label>
+        <input id="api-key" name="api-key" type="password" autocomplete="new-password" maxlength="4096" placeholder="Paste your NVIDIA API key" required />
+        <button id="save" type="submit">Save key</button>
+      </form>
+      <button id="clear" class="secondary" type="button">Remove saved key</button>
+      <p id="status" role="status" aria-live="polite"></p>
+      <p class="footnote">Saving or removing the key restarts the local API service. Your conversations and documents remain in the app data folder.</p>
+    </main>
+    <script src="settings-renderer.js"></script>
+  </body>
+</html>

@@ -1,0 +1,69 @@
+{
+  "name": "personal-ai-assistant-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Personal AI Assistant Project",
+  "description": "Windows desktop packaging for Personal AI Assistant",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.personalaiassistant.desktop",
+    "productName": "Personal AI Assistant",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "local-assistant.cjs",
+      "settings-preload.cjs",
+      "settings.html",
+      "settings.css",
+      "settings-renderer.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/web-runtime",
+        "to": "web"
+      },
+      {
+        "from": "build/web-runtime/node_modules",
+        "to": "web/node_modules"
+      },
+      {
+        "from": "build/backend/personal-assistant-api.exe",
+        "to": "backend/personal-assistant-api.exe"
+      },
+      {
+        "from": "voice-listener.ps1",
+        "to": "voice-listener.ps1"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Personal-AI-Assistant-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
