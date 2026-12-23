@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Personal AI Workspace
 
 A private assistant workspace with persistent conversations, user-approved memories, a text/Markdown knowledge base, and a small allowlisted tool set. Provider credentials stay on the API server. If a provider key is missing or rejected, chat returns an explicit error; the app does not substitute a fake response.
@@ -203,3 +204,6 @@ Before public deployment, complete every item in [docs/security.md](docs/securit
 
 The API uses NVIDIA's Chat Completions endpoint through a compatible Python client library. Prompts and retrieved private context are sent to NVIDIA to generate answers; review NVIDIA's data handling before using sensitive information. The web app pins Next.js 16.3.8 and uses React 19. Rebuild `package-lock.json` and review dependency changes when upgrading.
 
+=======
+# f40hyxzu7
+>>>>>>> origin/main
