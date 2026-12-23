@@ -1,0 +1,7 @@
+{
+  "name": "Personal AI Workspace",
+  "description": "A private assistant for your conversations, memories, and documents.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
