@@ -1,0 +1,266 @@
+Here is the **step-by-step guide to running and using the Textbook Builder**.
+
+---
+
+### 📋 Prerequisites (One-Time Setup)
+
+#### 1. Install Python Dependencies
+Open your terminal/command prompt:
+```bash
+pip install reportlab pyphen pillow
+```
+*   **reportlab**: The PDF engine.
+*   **pyphen**: Pure-Python hyphenation (for professional word breaking).
+*   **pillow**: Image processing (for cover/diagram dimensions).
+
+#### 2. Install Professional Fonts (Critical for Quality Output)
+The script **auto-detects** DejaVu fonts for full Unicode, ligatures (`fi`, `fl`), and kerning. Without them, it falls back to basic Helvetica/Times (no ligatures, limited symbols).
+
+1.  Download **DejaVu Fonts** (Free, Open Source):  
+    👉 [https://dejavu-fonts.github.io/Download.html](https://dejavu-fonts.github.io/Download.html) (Click "DejaVu Fonts Version 2.37" → `dejavu-fonts-ttf-2.37.zip`)
+2.  Create a folder named `fonts` **in the same directory as your script**.
+3.  Extract the ZIP and copy **only the `.ttf` files** into `./fonts/`.
+    *   You need these 12 files minimum:
+        ```text
+        ./fonts/DejaVuSerif.ttf
+        ./fonts/DejaVuSerif-Bold.ttf
+        ./fonts/DejaVuSerif-Italic.ttf
+        ./fonts/DejaVuSerif-BoldItalic.ttf
+        ./fonts/DejaVuSans.ttf
+        ./fonts/DejaVuSans-Bold.ttf
+        ./fonts/DejaVuSans-Oblique.ttf
+        ./fonts/DejaVuSans-BoldOblique.ttf
+        ./fonts/DejaVuSansMono.ttf
+        ./fonts/DejaVuSansMono-Bold.ttf
+        ./fonts/DejaVuSansMono-Oblique.ttf
+        ./fonts/DejaVuSansMono-BoldOblique.ttf
+        ```
+
+---
+
+### 🚀 Quick Start (Run the Demo)
+
+1.  **Save the Code**: Save the previous artifact as `textbook_builder.py`.
+2.  **Run It**:
+    ```bash
+    python textbook_builder.py
+    ```
+3.  **Check Output**: Open `output_textbook.pdf`.  
+    *It generates a dummy cover/diagram and builds a sample book demonstrating all features.*
+
+---
+
+### ✍️ Writing Your Own Textbook (The Input Format)
+
+Create a text file (e.g., `my_book.txt`) using the **strict syntax** below. The parser is a **deterministic state machine**—it does not "guess"; it follows exact rules.
+
+#### 1. Metadata Header (Required at Top)
+```markdown
+% Title: Your Book Title
+% Subtitle: A Professional Technical Guide
+% Author: Your Name
+% Publisher: Your Press
+% ISBN: 978-3-16-148410-0
+% Date: 2024-12-01
+% Version: 1.0
+% Cover: path/to/cover_image.png   # Optional
+---
+```
+*The `---` line **must** separate metadata from body.*
+
+#### 2. Structure & Headings
+```markdown
+# Part One: Foundations {#part1}     # Level 1 (Part/Chapter)
+## Chapter 1: Getting Started {#ch1}  # Level 2
+### Section 1.1: Basics {#sec-basics} # Level 3
+#### Subsection {#sec-sub}            # Level 4-6 supported
+```
+*   **Auto-Numbering**: `1.`, `1.1`, `1.1.1` generated automatically.
+*   **Labels**: `{#label}` creates anchors for cross-references.
+
+#### 3. Body Text & Inline Formatting
+```markdown
+This is a normal paragraph. 
+Use **bold**, *italic*, `inline code`.
+Links: [External](https://example.com) or [Internal to Section 1.1](#sec-basics).
+Footnotes: Here is a note[^fn1].
+Indexing: This concept is {index:Typesetting} important.
+```
+
+#### 4. Code Blocks (Fenced)
+```markdown
+```python
+def hello():
+    print("Syntax highlighting hint only (rendered monospace)")
+```
+```
+*   Language tag (`python`) printed as subtle header.
+*   **Math Blocks**: Use ```math or ```latex for centered formula display.
+
+#### 5. Callouts / Admonitions (Special Syntax)
+```markdown
+> [!NOTE]
+> This is a standard note.
+
+> [!WARNING]
+> **Critical** warning supports *inline formatting*.
+
+> [!TIP]
+> Pro tip: Use these for best practices.
+```
+*Valid Types: `NOTE`, `TIP`, `WARNING`, `CAUTION`, `IMPORTANT`.*
+
+#### 6. Tables (Pipe Syntax with Alignment)
+```markdown
+| Feature      | Status | Complexity |
+| :----------- | :----: | ---------: |
+| Left Align   | Center |   Right    |
+| Auto Number  |  Done  |      O(n)  |
+```
+*   Header row **required**.
+*   Alignment row (`:---`, `:---:`, `---:`) **optional but recommended**.
+
+#### 7. Images & Figures
+```markdown
+![Figure 1.1: Architecture Diagram](diagrams/arch.png {width=80%})
+```
+*   `width=50%` or `width=300px` supported.
+*   Auto-numbered "Figure X.Y" added to caption.
+
+#### 8. Lists (Nested Supported)
+```markdown
+- Item 1
+- Item 2
+  - Nested Item A (Indented 2+ spaces)
+  - Nested Item B
+- Item 3
+
+1. Ordered Step One
+2. Ordered Step Two
+```
+
+#### 9. Horizontal Rule
+```markdown
+---
+```
+
+#### 10. Front/Back Matter Blocks (In Metadata Section)
+```markdown
+% Title: ...
+---
+# This is Preface content (before first # Heading)
+Optional preface text here.
+
+# Part I...
+```
+*   Text between `---` and first `#` becomes **Preface**.
+*   **Index** is generated automatically at the end from `{index:term}` tags.
+
+---
+
+### 🛠 Running Your Custom Book
+
+Create a small runner script (e.g., `build_my_book.py`):
+
+```python
+from textbook_builder import create_textbook
+
+# 1. Read your source
+with open("my_book.txt", "r", encoding="utf-8") as f:
+    source_text = f.read()
+
+# 2. Build
+create_textbook(
+    source_text=source_text,
+    output_pdf="My_Professional_Book.pdf",
+    font_dir="./fonts"  # Path to your DejaVu fonts
+)
+
+print("Build complete.")
+```
+
+Run:
+```bash
+python build_my_book.py
+```
+
+---
+
+### 🎨 Customizing the Look (No Parser Changes)
+
+Edit the `TextBookRenderer._setup_styles()` method inside `textbook_builder.py`:
+
+```python
+# Inside _setup_styles method:
+
+styles = {
+    'Body': ParagraphStyle(
+        'Body', 
+        fontName=self.serif_font, 
+        fontSize=11,           # <- Change base font size
+        leading=14.5,          # <- Line height (1.32 x size)
+        firstLineIndent=20*mm, # <- Paragraph indent
+        hyphenation=True,      # <- Requires pyphen + TTF fonts
+        ...
+    ),
+    'Heading1': ParagraphStyle(
+        'H1', 
+        fontName=self.sans_font, 
+        fontSize=28,           # <- Chapter title size
+        textColor=HexColor("#003366"), # <- Brand color
+        spaceBefore=25*mm,
+        ...
+    ),
+    'Code': ParagraphStyle(
+        'Code', 
+        fontName=self.mono_font, 
+        fontSize=9, 
+        backColor=HexColor("#f8f8f8"), # <- Code bg color
+        borderColor=HexColor("#e0e0e0"),
+        ...
+    ),
+}
+```
+
+**Page Geometry** (in `create_textbook` call or `TextBookRenderer` init):
+```python
+renderer = TextBookRenderer(
+    book, output_path,
+    page_size=A4,                          # or letter, (width, height)
+    margins=(25*mm, 20*mm, 25*mm, 25*mm)   # (Left, Right, Top, Bottom)
+    # Note: Left/Right are INNER/OUTER for mirrored pages logic
+)
+```
+
+---
+
+### ⚠️ Common Issues & Fixes
+
+| Error / Symptom | Cause | Fix |
+| :--- | :--- | :--- |
+| `TTFont Error` / `Font not found` | Fonts missing in `./fonts` | Download DejaVu TTFs into `./fonts/` (Step 2 above). |
+| `UnicodeEncodeError` / Missing chars (✓, →, Σ) | Using fallback Helvetica | **Install DejaVu Fonts.** Helvetica lacks Unicode glyphs. |
+| Hyphenation not working | `pyphen` missing or lang error | `pip install pyphen`; Ensure `lang='en_US'` in `_setup_hyphenation`. |
+| `LayoutError: Flowable too tall` | Image/Table too big for page | Reduce image `width=...%`; Ensure tables fit margins. |
+| TOC/Index pages wrong | `multiBuild` needs 2+ passes | Script handles this automatically via `doc.multiBuild(story)`. |
+| Internal links don't work | Label syntax error | Use `{#my-label}` on heading; Link via `[Text](#my-label)`. |
+| Footnotes at end of doc, not page bottom | ReportLab limitation | True "bottom-of-page" footnotes require complex callback logic; current impl collects as **Endnotes** per chapter. |
+
+---
+
+### 📂 File Structure Summary
+```text
+your_project/
+├── textbook_builder.py      # The engine (do not modify unless customizing styles)
+├── build_my_book.py         # Your 3-line runner script
+├── my_book.txt              # Your manuscript source
+├── fonts/                   # <-- YOU CREATE THIS
+│   ├── DejaVuSerif.ttf
+│   ├── DejaVuSerif-Bold.ttf
+│   └── ... (12 files total)
+└── images/                  # Your diagrams/cover
+    ├── cover.png
+    └── arch.png
+```
+
+You now have a **production-grade, AI-free typesetting pipeline**. Write `my_book.txt` → Run `build_my_book.py` → Get `My_Professional_Book.pdf`.

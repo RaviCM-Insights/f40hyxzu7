@@ -150,13 +150,54 @@ export const api = {
     form.set("file", file);
     return request<DocumentFile>("/documents", { method: "POST", body: form });
   },
+  convertDocumentToDocx: async (id: string): Promise<Blob> => {
+    const headers = new Headers();
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/documents/${encodeURIComponent(id)}/convert/docx`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+      });
+    } catch {
+      throw new ApiError("Cannot reach the API server. Restart the API and try again.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(typeof body.detail === "string" ? body.detail : `Document conversion failed (${response.status}).`, response.status);
+    }
+    return response.blob();
+  },
+  exportAnalysisDocx: async (title: string, content: string): Promise<Blob> => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/documents/export/docx`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body: JSON.stringify({ title, content }),
+      });
+    } catch {
+      throw new ApiError("Cannot reach the API server. Restart the API and try again.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new ApiError(typeof body.detail === "string" ? body.detail : `Document export failed (${response.status}).`, response.status);
+    }
+    return response.blob();
+  },
 };
 
 export async function streamMessage(
   conversationId: string,
   content: string,
   handlers: { onDelta: (text: string) => void; onSources: (sources: Source[]) => void; onError: (message: string) => void },
-  options: { signal?: AbortSignal; regenerate?: boolean } = {},
+  options: { signal?: AbortSignal; regenerate?: boolean; documentIds?: string[] } = {},
 ): Promise<void> {
   const headers = new Headers({ "Content-Type": "application/json" });
   const token = csrfToken();
@@ -166,7 +207,7 @@ export async function streamMessage(
     method: "POST",
     headers,
     credentials: "include",
-    body: options.regenerate ? undefined : JSON.stringify({ content }),
+    body: options.regenerate ? undefined : JSON.stringify({ content, document_ids: options.documentIds ?? [] }),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {

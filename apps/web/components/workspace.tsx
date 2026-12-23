@@ -276,6 +276,7 @@ export function Workspace() {
   const [draft, setDraft] = useState("");
   const [chatAttachments, setChatAttachments] = useState<DocumentFile[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [convertingDocumentId, setConvertingDocumentId] = useState("");
   const [attachmentError, setAttachmentError] = useState("");
   const [busy, setBusy] = useState(false);
   const [streamError, setStreamError] = useState("");
@@ -912,7 +913,7 @@ export function Workspace() {
       assistantMessageId = crypto.randomUUID();
       const assistantMessage: Message = { id: assistantMessageId, role: "assistant", content: "", sources: [], created_at: now };
       setMessages((current) => [...current, userMessage, assistantMessage]);
-      await streamMessage(conversationId, clean, streamHandlers(generation, assistantMessageId), { signal: controller.signal });
+      await streamMessage(conversationId, clean, streamHandlers(generation, assistantMessageId), { signal: controller.signal, documentIds: chatAttachments.map((file) => file.id) });
       if (generation !== sessionGenerationRef.current) return;
       if (voiceMode === "conversation" && !controller.signal.aborted) {
         const latest = await api.messages(conversationId);
@@ -962,6 +963,24 @@ export function Workspace() {
     }
   }
 
+  async function downloadConvertedDocument(file: DocumentFile) {
+    setConvertingDocumentId(file.id);
+    setAttachmentError("");
+    try {
+      const blob = await api.convertDocumentToDocx(file.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${file.filename.replace(/\.[^.]+$/u, "")}-formatted.docx`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch (reason) {
+      setAttachmentError(reason instanceof Error ? reason.message : "Could not convert this document.");
+    } finally {
+      setConvertingDocumentId("");
+    }
+  }
+
   async function regenerateLastResponse(sourceMessages: Message[] = messages) {
     if (busy || !activeId) return;
     const latest = sourceMessages.at(-1);
@@ -981,7 +1000,7 @@ export function Workspace() {
     setRetryAvailable(false);
     streamAbortRef.current = controller;
     try {
-      await streamMessage(conversationId, prompt, streamHandlers(generation, assistantMessageId), { signal: controller.signal, regenerate: true });
+      await streamMessage(conversationId, prompt, streamHandlers(generation, assistantMessageId), { signal: controller.signal, regenerate: true, documentIds: lastUserMessage.sources.map((source) => source.document_id) });
       if (generation === sessionGenerationRef.current) await loadConversations();
     } catch (reason) {
       if (generation !== sessionGenerationRef.current) return;
@@ -1222,7 +1241,7 @@ export function Workspace() {
             {voiceStatus && !voiceError && <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
             {attachmentError && <div className="notice notice-error attachment-error" role="alert">{attachmentError}</div>}
             <form className="composer" onSubmit={(event) => { event.preventDefault(); void submitMessage(); }}>
-              {chatAttachments.length > 0 && <fieldset className="chat-attachments"><legend className="visually-hidden">Documents attached to next message</legend>{chatAttachments.map((file) => <span className="chat-attachment" key={file.id}>▤ {file.filename}<button type="button" aria-label={`Remove ${file.filename} from next message`} onClick={() => setChatAttachments((current) => current.filter((item) => item.id !== file.id))}>×</button></span>)}<button type="button" className="analyze-documents-button" disabled={busy || uploadingAttachment} onClick={() => void submitMessage(`Analyze the uploaded document${chatAttachments.length > 1 ? "s" : ""}. Summarize the key points, explain important details, and cite the document sources. ${draft.trim() ? `Also address this request: ${draft.trim()}` : ""}`)}>Analyze {chatAttachments.length > 1 ? "documents" : "document"}</button></fieldset>}
+              {chatAttachments.length > 0 && <fieldset className="chat-attachments"><legend className="visually-hidden">Documents attached to next message</legend>{chatAttachments.map((file) => <span className="chat-attachment" key={file.id}>▤ {file.filename}<button type="button" className="convert-document-button" disabled={busy || uploadingAttachment || convertingDocumentId === file.id} onClick={() => void downloadConvertedDocument(file)}>{convertingDocumentId === file.id ? "Preparing…" : "Download Word"}</button><button type="button" aria-label={`Remove ${file.filename} from next message`} onClick={() => setChatAttachments((current) => current.filter((item) => item.id !== file.id))}>×</button></span>)}<button type="button" className="analyze-documents-button" disabled={busy || uploadingAttachment} onClick={() => void submitMessage(`Analyze the uploaded document${chatAttachments.length > 1 ? "s" : ""}. Summarize the key points, explain important details, and cite the document sources. ${draft.trim() ? `Also address this request: ${draft.trim()}` : ""}`)}>Analyze {chatAttachments.length > 1 ? "documents" : "document"}</button></fieldset>}
               <textarea ref={composerRef} value={draft} onChange={(event) => updateDraft(event.target.value, event.currentTarget)} onKeyDown={onComposerKeyDown} placeholder="Message your assistant…" aria-label="Message your assistant" rows={1} maxLength={20_000} disabled={busy} />
               <div className="composer-footer"><span className="composer-hints"><label className={`attach-button ${uploadingAttachment || busy ? "disabled" : ""}`} title="Attach documents or images for text extraction">{uploadingAttachment ? "Uploading…" : "＋ Add document"}<input type="file" accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,text/plain,text/markdown,text/csv,application/pdf,image/png,image/jpeg,image/webp,image/tiff,image/bmp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(event) => void uploadChatAttachment(event)} disabled={uploadingAttachment || busy} aria-label="Add a document or image" /></label><span><kbd>Enter</kbd> to send <span className="muted">·</span> <kbd>Shift + Enter</kbd> for a new line</span></span>{busy ? <button className="send-button stop-button" type="button" aria-label="Stop generation" title="Stop generation" onClick={stopGeneration}>■</button> : <button className="send-button" type="submit" aria-label="Send message" disabled={uploadingAttachment || (!draft.trim() && chatAttachments.length === 0)}>↑</button>}</div>
             </form>
@@ -1261,6 +1280,8 @@ export function Workspace() {
 
 function MessageBubble({ message, isSpeaking, onListen, onStop, canRegenerate, onRegenerate }: { message: Message; isSpeaking: boolean; onListen: () => void; onStop: () => void; canRegenerate: boolean; onRegenerate: () => void }) {
   const [copyStatus, setCopyStatus] = useState("");
+  const [exportStatus, setExportStatus] = useState("");
+  const [exporting, setExporting] = useState(false);
   const isAssistant = message.role === "assistant";
   if (isAssistant && !message.content && !message.sources.length) return null;
   async function copyResponse() {
@@ -1271,6 +1292,25 @@ function MessageBubble({ message, isSpeaking, onListen, onStop, canRegenerate, o
     } catch {
       setCopyStatus("Copy unavailable");
       window.setTimeout(() => setCopyStatus(""), 2_500);
+    }
+  }
+  async function exportAsWord() {
+    setExporting(true);
+    setExportStatus("");
+    try {
+      const blob = await api.exportAnalysisDocx("Image and document analysis", message.content);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "image-document-analysis.docx";
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+      setExportStatus("Downloaded");
+    } catch (reason) {
+      setExportStatus(reason instanceof Error ? reason.message : "Could not export this document.");
+    } finally {
+      setExporting(false);
+      window.setTimeout(() => setExportStatus(""), 4_000);
     }
   }
   return (
@@ -1291,6 +1331,7 @@ function MessageBubble({ message, isSpeaking, onListen, onStop, canRegenerate, o
         >{message.content}</ReactMarkdown></div> : <p>{message.content}</p>}</div>
         {isAssistant && message.content.trim() && <div className="response-actions">
           <button type="button" className="voice-listen-button" onClick={copyResponse} aria-label="Copy assistant response" title={copyStatus || "Copy response"}>{copyStatus || "Copy"}</button>
+          <button type="button" className="voice-listen-button" onClick={() => void exportAsWord()} disabled={exporting} aria-label="Download professional Word document" title={exportStatus || "Download formatted Word document"}>{exporting ? "Preparing…" : exportStatus || "Download Word"}</button>
           <button type="button" className="voice-listen-button" onClick={isSpeaking ? onStop : onListen} aria-label={isSpeaking ? "Stop spoken reply" : "Listen to assistant reply"}>{isSpeaking ? "■ Stop" : "▶ Listen"}</button>
           {canRegenerate && <button type="button" className="voice-listen-button" onClick={onRegenerate} aria-label="Regenerate assistant response">↻ Regenerate</button>}
         </div>}

@@ -36,7 +36,7 @@ From the repository root in PowerShell:
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add the NVIDIA key to the server-only `NVIDIA_API_KEY`; do not put it in the web app environment. Keep `APP_ENV=development` for a local run.
+Edit `.env` and set a unique random `SECRET_KEY` (at least 32 characters). `POSTGRES_PASSWORD=assistant` is a local development default; production requires a random database password of at least 24 characters. Add credentials to server-only `NVIDIA_API_KEYS`, `OPENAI_API_KEYS`, `GOOGLE_API_KEYS`, `FREELLMAPI_API_KEYS`, and/or `OMNIROUTE_API_KEYS` (semicolon-separated pools; singular variables remain supported); do not put them in the web app environment. Keep `APP_ENV=development` for a local run.
 
 To enable **Forgot password**, configure `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD`, and `SMTP_FROM_EMAIL` in the root `.env`. The app sends through authenticated STARTTLS by default on port 587; use `SMTP_USE_SSL=true` and `SMTP_STARTTLS=false` for an implicit-TLS relay. Set `APP_PUBLIC_URL` to the exact app origin used in reset emails. Password reset stays unavailable until mail delivery is configured; the API returns a setup error without checking whether the entered email belongs to an account.
 
@@ -103,7 +103,9 @@ The root `.env` is read by the API. In local development, the browser calls the 
 | `SMTP_FROM_EMAIL` | Sender address for password reset and password-change notices | unset |
 | `SMTP_STARTTLS` / `SMTP_USE_SSL` | Select authenticated TLS mode; enable exactly one | `true` / `false` |
 | `SMTP_TIMEOUT_SECONDS` | SMTP connection and delivery timeout | `10` |
-| `NVIDIA_API_KEY` | Server-only NVIDIA API credential | unset |
+| `NVIDIA_API_KEY(S)`, `OPENAI_API_KEY(S)`, `GOOGLE_API_KEY(S)`, `FREELLMAPI_API_KEY(S)`, `OMNIROUTE_API_KEY(S)` | Server-only keys; plural variables accept up to 10 semicolon-separated keys each. Models are listed by provider and account | unset |
+| `FREELLMAPI_BASE_URL` | OpenAI-compatible FreeLLMAPI endpoint; defaults to local service | `http://127.0.0.1:31415/v1` |
+| `OMNIROUTE_BASE_URL` | OpenAI-compatible OmniRoute gateway | `http://127.0.0.1:20128/v1` |
 | `NVIDIA_BASE_URL` | NVIDIA API base URL | `https://integrate.api.nvidia.com/v1` |
 | `NVIDIA_MODEL` | Default NVIDIA model ID; Settings & tools can choose another available model | `meta/muse-glimmer-30b` |
 | `NVIDIA_ASR_URL` | NVIDIA hosted multilingual speech-to-text endpoint | NVIDIA Parakeet RNNT endpoint |

@@ -7,13 +7,43 @@ from collections.abc import AsyncIterator, Sequence
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError
 
+from app.api.conversations import _database_stream_error
 from app.core.config import Settings, settings
 from app.core.security import CSRF_COOKIE, SESSION_COOKIE
 from app.llm.dependencies import get_provider
 from app.llm.provider import ProviderError
 from app.main import _auth_attempts, _voice_attempts
 from app.voice.dependencies import get_speech_provider
+
+
+def test_settings_normalize_multiple_nvidia_api_keys() -> None:
+    configured = Settings(nvidia_api_keys="key-a; key-b\nkey-a", nvidia_api_key="key-c")
+
+    assert configured.all_nvidia_api_keys == ["key-a", "key-b", "key-c"]
+
+
+def test_settings_expose_omniroute_gateway_keys_and_loopback_endpoint() -> None:
+    configured = Settings(omniroute_api_keys="omni-a;omni-b")
+
+    assert configured.llm_provider_configs["OmniRoute"] == (["omni-a", "omni-b"], "http://127.0.0.1:20128/v1")
+
+
+def test_database_stream_error_explains_missing_image_migration() -> None:
+    error = OperationalError("SELECT documents.image_data", {}, Exception("no such column: documents.image_data"))
+    code, message = _database_stream_error(error)
+
+    assert code == "database_migration_required"
+    assert "python -m alembic upgrade head" in message
+
+
+def test_database_stream_error_does_not_expose_database_details() -> None:
+    error = OperationalError("SELECT private_data", {}, Exception("connection failed: private host details"))
+    code, message = _database_stream_error(error)
+
+    assert code == "database_error"
+    assert "private host details" not in message
 
 
 def wav_recording(rate: int = 16_000, seconds: int = 1) -> bytes:

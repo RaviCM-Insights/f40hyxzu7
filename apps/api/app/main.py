@@ -31,7 +31,7 @@ is_desktop = os.environ.get("PERSONAL_AI_DESKTOP") == "1"
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
-    has_chat_key = bool(settings.nvidia_api_key)
+    has_chat_key = bool(settings.all_nvidia_api_keys)
     application.state.llm_client = create_llm_client() if has_chat_key else None
     try:
         yield
