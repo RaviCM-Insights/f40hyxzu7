@@ -39,10 +39,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (token) headers.set("X-CSRF-Token", token);
   }
   let response: Response;
+  const timeoutController = !init.signal ? new AbortController() : null;
+  const timeoutId = timeoutController ? globalThis.setTimeout(() => timeoutController.abort(), 15_000) : null;
   try {
-    response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
+    response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+      signal: init.signal ?? timeoutController?.signal,
+    });
   } catch {
     throw new ApiError("Cannot reach the API server. Start the API and web servers, then retry.", 0);
+  } finally {
+    if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
   }
   if (response.status === 204) return undefined as T;
   const contentType = response.headers.get("content-type") || "";

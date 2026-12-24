@@ -5,6 +5,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import {
+  ArrowRightIcon,
+  ArrowUpIcon,
+  BookIcon,
+  BrandMarkIcon,
+  ChartIcon,
+  ChatIcon,
+  CloseIcon,
+  CodeIcon,
+  CopyIcon,
+  DocumentIcon,
+  DownloadIcon,
+  EditIcon,
+  LogoutIcon,
+  MemoryIcon,
+  MenuIcon,
+  MoonIcon,
+  PanelCollapseIcon,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  SettingsIcon,
+  StopIcon,
+  SunIcon,
+  VoiceIcon,
+  VolumeIcon,
+} from "@/components/icons";
 import { ApiError, api, streamMessage } from "@/lib/api";
 import type { AssistantSettings, Conversation, DocumentFile, Message, Source, SpeechVoiceOptions, User } from "@/types";
 import { DocumentsPanel } from "@/components/documents-panel";
@@ -25,13 +52,28 @@ type LiveRecognition = {
 type RecognitionWindow = Window & { SpeechRecognition?: new () => LiveRecognition; webkitSpeechRecognition?: new () => LiveRecognition };
 type VoiceHistoryEntry = { id: string; text: string; createdAt: string };
 
-const navItems: { id: Section; label: string; icon: string }[] = [
-  { id: "chat", label: "Conversations", icon: "◌" },
-  { id: "voice", label: "Voice assistant", icon: "♫" },
-  { id: "memories", label: "Memories", icon: "✳" },
-  { id: "documents", label: "Knowledge base", icon: "▤" },
-  { id: "settings", label: "Settings & tools", icon: "⚙" },
+const navItems: { id: Section; label: string }[] = [
+  { id: "chat", label: "Conversations" },
+  { id: "voice", label: "Voice assistant" },
+  { id: "memories", label: "Memories" },
+  { id: "documents", label: "Knowledge base" },
+  { id: "settings", label: "Settings & tools" },
 ];
+
+function renderNavIcon(id: Section) {
+  switch (id) {
+    case "chat":
+      return <ChatIcon width={16} height={16} />;
+    case "voice":
+      return <VoiceIcon width={16} height={16} />;
+    case "memories":
+      return <MemoryIcon width={16} height={16} />;
+    case "documents":
+      return <DocumentIcon width={16} height={16} />;
+    case "settings":
+      return <SettingsIcon width={16} height={16} />;
+  }
+}
 
 const SPEECH_INPUT_LIMIT_MS = 30_000;
 const SPEECH_TEXT_CHUNK_LIMIT = 1_800;
@@ -229,12 +271,10 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
 
   return (
     <main className="auth-page">
-      <div className="auth-ambient ambient-one" />
-      <div className="auth-ambient ambient-two" />
       <section className="auth-card">
-        <div className="brand-mark large-mark" aria-hidden="true">✳</div>
-        <p className="eyebrow">YOUR PRIVATE WORKSPACE</p>
-        <h1>{mode === "login" ? "Welcome back." : mode === "register" ? "Make space to think." : "Reset your password."}</h1>
+        <div className="brand-mark large-mark" aria-hidden="true"><BrandMarkIcon width={20} height={20} /></div>
+        <p className="eyebrow">Private workspace</p>
+        <h1>{mode === "login" ? "Welcome back" : mode === "register" ? "Create your workspace" : "Reset your password"}</h1>
         <p className="auth-copy">{mode === "forgot" ? "Enter your account email and we’ll send a one-time reset link if it matches an account." : "A personal assistant for the things you want to remember, find, and work through."}</p>
         <form className="auth-form" onSubmit={submit}>
           <label htmlFor="email">Email address</label>
@@ -248,8 +288,8 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
           {error && <div className="notice notice-error" role="alert">{error}</div>}
           {message && <div className="notice notice-success" role="status">{message}</div>}
           <button className="button button-primary auth-submit" type="submit" disabled={busy}>
-            {busy ? "One moment…" : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : "Send reset link"}
-            <span aria-hidden="true">↗</span>
+            <span>{busy ? "One moment…" : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : "Send reset link"}</span>
+            <ArrowRightIcon width={16} height={16} />
           </button>
         </form>
         <p className="auth-switch">
@@ -260,7 +300,7 @@ function AuthScreen({ onAuth }: { onAuth: (user: User) => void }) {
         </p>
         <p className="auth-footnote">Your memories are only saved when you choose to add them.</p>
       </section>
-      <div className="auth-footer">Personal AI Workspace <span>·</span> built around your data</div>
+      <div className="auth-footer">Personal AI Workspace <span aria-hidden="true">·</span> built around your data</div>
     </main>
   );
 }
@@ -336,8 +376,12 @@ export function Workspace() {
   }, []);
 
   useEffect(() => {
-    const savedTheme = window.localStorage.getItem("assistant-theme");
-    if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+    try {
+      const savedTheme = window.localStorage.getItem("assistant-theme");
+      if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
     api.me().then(setUser).catch((reason: unknown) => {
       if (!(reason instanceof ApiError) || reason.status !== 401) setBootError(reason instanceof Error ? reason.message : "The API could not be reached.");
     }).finally(() => setBooting(false));
@@ -345,7 +389,11 @@ export function Workspace() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("assistant-theme", theme);
+    try {
+      window.localStorage.setItem("assistant-theme", theme);
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -396,7 +444,11 @@ export function Workspace() {
 
   useEffect(() => {
     if (!user || voiceHistoryOwner !== user.id) return;
-    window.localStorage.setItem(`assistant-voice-history:${user.id}`, JSON.stringify(voiceHistory.slice(0, 50)));
+    try {
+      window.localStorage.setItem(`assistant-voice-history:${user.id}`, JSON.stringify(voiceHistory.slice(0, 50)));
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
   }, [user, voiceHistory, voiceHistoryOwner]);
 
   useEffect(() => {
@@ -1115,24 +1167,34 @@ export function Workspace() {
       <aside className={`sidebar ${mobileNavOpen ? "is-open" : ""}`} id="workspace-sidebar" aria-label="Main navigation">
         <div className="sidebar-topline">
           <div className="sidebar-brand">
-            <span className="brand-mark" aria-hidden="true">✳</span>
-            <div><strong>Personal AI</strong><small>your private workspace</small></div>
+            <span className="brand-mark" aria-hidden="true"><BrandMarkIcon width={16} height={16} /></span>
+            <div><strong>Personal AI</strong></div>
           </div>
-          <button type="button" className="sidebar-toggle" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>‹</button>
-          <button type="button" className="sidebar-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">×</button>
+          <button type="button" className="sidebar-toggle" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            <PanelCollapseIcon width={16} height={16} />
+          </button>
+          <button type="button" className="sidebar-close" onClick={() => setMobileNavOpen(false)} aria-label="Close navigation">
+            <CloseIcon width={16} height={16} />
+          </button>
         </div>
-        <button type="button" className="button button-new" onClick={() => void startNewConversation()} disabled={busy}><span aria-hidden="true">＋</span><span className="button-new-label">New chat</span></button>
-        <label className="conversation-search"><span aria-hidden="true">⌕</span><input value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" /></label>
+        <button type="button" className="button button-new" onClick={() => void startNewConversation()} disabled={busy}>
+          <PlusIcon width={16} height={16} />
+          <span className="button-new-label">New chat</span>
+        </button>
+        <label className="conversation-search">
+          <SearchIcon width={15} height={15} />
+          <input value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />
+        </label>
         <nav className="side-nav" aria-label="Workspace">
-          <p className="side-label">WORKSPACE</p>
+          <p className="side-label">Workspace</p>
           {navItems.filter((item) => item.id !== "settings").map((item) => (
             <button type="button" key={item.id} className={`nav-item ${section === item.id ? "active" : ""}`} onClick={() => { setSection(item.id); setMobileNavOpen(false); }} disabled={busy} aria-label={item.label} title={item.label}>
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span><span className="nav-label">{item.label}</span>
+              <span className="nav-icon" aria-hidden="true">{renderNavIcon(item.id)}</span><span className="nav-label">{item.label}</span>
             </button>
           ))}
         </nav>
         <div className="conversation-list">
-          <div className="recent-heading"><p className="side-label">RECENT CHATS</p><span>{filteredConversations.length}</span></div>
+          <div className="recent-heading"><p className="side-label">Recent chats</p><span>{filteredConversations.length}</span></div>
           {conversations.length === 0 && <p className="empty-sidebar">Your conversations will appear here.</p>}
           {conversations.length > 0 && filteredConversations.length === 0 && <p className="empty-sidebar">No chats match that search.</p>}
           {filteredConversations.map((conversation) => (
@@ -1145,51 +1207,87 @@ export function Workspace() {
                 <span className="conversation-title">{conversation.title}</span><span className="conversation-date">{formatDate(conversation.updated_at)}</span>
               </button>}
               <div className="row-actions">
-                <button type="button" title="Rename conversation" aria-label={`Rename ${conversation.title}`} disabled={busy} onClick={() => { setRenameValue(conversation.title); setRenamingId(conversation.id); }}><span aria-hidden="true">✎</span></button>
-                <button type="button" title="Delete conversation" aria-label={`Delete ${conversation.title}`} disabled={busy} onClick={() => void deleteConversation(conversation.id)}><span aria-hidden="true">×</span></button>
+                <button type="button" title="Rename conversation" aria-label={`Rename ${conversation.title}`} disabled={busy} onClick={() => { setRenameValue(conversation.title); setRenamingId(conversation.id); }}>
+                  <EditIcon width={13} height={13} />
+                </button>
+                <button type="button" title="Delete conversation" aria-label={`Delete ${conversation.title}`} disabled={busy} onClick={() => void deleteConversation(conversation.id)}>
+                  <CloseIcon width={14} height={14} />
+                </button>
               </div>
             </div>
           ))}
         </div>
         <div className="sidebar-bottom">
           <button type="button" className={`nav-item sidebar-settings ${section === "settings" ? "active" : ""}`} onClick={() => { setSection("settings"); setMobileNavOpen(false); }} disabled={busy} aria-label="Settings and tools">
-            <span className="nav-icon" aria-hidden="true">⚙</span><span className="nav-label">Settings &amp; tools</span>
+            <span className="nav-icon" aria-hidden="true"><SettingsIcon width={16} height={16} /></span><span className="nav-label">Settings &amp; tools</span>
           </button>
-          <div className="user-card"><div className="avatar">{user.email.slice(0, 1).toUpperCase()}</div><div className="user-email" title={user.email}>{user.email}</div><button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}>↗</button></div>
+          <div className="user-card">
+            <div className="avatar">{user.email.slice(0, 1).toUpperCase()}</div>
+            <div className="user-email" title={user.email}>{user.email}</div>
+            <button type="button" className="icon-button" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}>
+              <LogoutIcon width={15} height={15} />
+            </button>
+          </div>
         </div>
       </aside>
 
       <main className="main-column">
         <header className="topbar">
           <div className="topbar-leading">
-            <button type="button" className="mobile-menu-button" onClick={() => setMobileNavOpen(true)} aria-label="Open chat history and navigation" aria-expanded={mobileNavOpen} aria-controls="workspace-sidebar">☰</button>
-            <button type="button" className="desktop-menu-button" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed}>☰</button>
-            <div className="breadcrumb"><span>Personal AI</span><b>/</b><strong>{navItems.find((item) => item.id === section)?.label}</strong></div>
+            <button type="button" className="mobile-menu-button" onClick={() => setMobileNavOpen(true)} aria-label="Open chat history and navigation" aria-expanded={mobileNavOpen} aria-controls="workspace-sidebar">
+              <MenuIcon width={17} height={17} />
+            </button>
+            <button type="button" className="desktop-menu-button" onClick={() => setSidebarCollapsed((collapsed) => !collapsed)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!sidebarCollapsed}>
+              <PanelCollapseIcon width={16} height={16} />
+            </button>
+            <div className="breadcrumb"><span>Personal AI</span><b aria-hidden="true">/</b><strong>{navItems.find((item) => item.id === section)?.label}</strong></div>
           </div>
           <div className="header-controls">
-            {section === "chat" && <label className="model-picker"><span>Model</span><select value={assistantSettings?.model_id ?? ""} disabled={!assistantSettings || modelSaving || modelChoices.length === 0} onChange={(event) => void changeModel(event.target.value)} aria-label="Assistant model" title={modelError || "Choose an available assistant model"}>
-              {modelChoices.length === 0 && <option value="">{modelError ? "Model unavailable" : "Loading models…"}</option>}
-              {modelChoices.map((model) => <option value={model} key={model}>{model}</option>)}
-            </select></label>}
-            <span className={`connection-status ${busy ? "is-generating" : ""}`} title={busy ? "The assistant is generating a response" : "Your authenticated API session is ready"}><i /> <span>{busy ? "Generating" : "API ready"}</span></span>
-            <button type="button" className="theme-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} title={`Switch to ${theme === "light" ? "dark" : "light"} theme`}>{theme === "light" ? "◐" : "☼"}</button>
+            {section === "chat" && (
+              <label className="model-picker">
+                <span>Model</span>
+                <select value={assistantSettings?.model_id ?? ""} disabled={!assistantSettings || modelSaving || modelChoices.length === 0} onChange={(event) => void changeModel(event.target.value)} aria-label="Assistant model" title={modelError || "Choose an available assistant model"}>
+                  {modelChoices.length === 0 && <option value="">{modelError ? "Model unavailable" : "Loading models…"}</option>}
+                  {modelChoices.map((model) => <option value={model} key={model}>{model}</option>)}
+                </select>
+              </label>
+            )}
+            <span className={`connection-status ${busy ? "is-generating" : ""}`} title={busy ? "The assistant is generating a response" : "Your authenticated API session is ready"}>
+              <i aria-hidden="true" /> <span>{busy ? "Generating" : "Session ready"}</span>
+            </span>
+            <button type="button" className="theme-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`} title={`Switch to ${theme === "light" ? "dark" : "light"} theme`}>
+              {theme === "light" ? <MoonIcon width={16} height={16} /> : <SunIcon width={16} height={16} />}
+            </button>
           </div>
         </header>
 
         {section === "chat" && <section className="chat-page" aria-label="Conversation">
-          <div className="chat-heading"><div><p className="eyebrow">{messages.length === 0 ? `WELCOME BACK, ${displayNameFromEmail(user.email).toLocaleUpperCase()}` : "YOUR PRIVATE WORKSPACE"}</p><h1>{messages.length === 0 ? "How can I help you today?" : activeConversation?.title || "Your conversation"}</h1></div><span className="chat-heading-note">{messages.length === 0 ? "A thoughtful place for plans, questions, and ideas." : "Private conversation"}</span></div>
+          <div className="chat-heading">
+            <div>
+              <p className="eyebrow">{messages.length === 0 ? `Welcome back, ${displayNameFromEmail(user.email)}` : "Active conversation"}</p>
+              <h1>{messages.length === 0 ? "How can I help you today?" : activeConversation?.title || "Your conversation"}</h1>
+            </div>
+            <span className="chat-heading-note">{messages.length === 0 ? "Private workspace" : `${messages.length} ${messages.length === 1 ? "message" : "messages"}`}</span>
+          </div>
           <div className={`message-scroller ${messages.length === 0 ? "empty" : ""}`} role="log" aria-live="polite" aria-label="Conversation messages">
             {messages.length === 0 ? <div className="welcome-panel">
-              <div className="welcome-orbit"><span>✳</span></div>
-              <h2>A clear space for what’s next.</h2>
-              <p>Explore a starting point, then shape the conversation as you go.</p>
+              <div className="welcome-orbit" aria-hidden="true"><BrandMarkIcon width={22} height={22} /></div>
+              <h2>A focused space for your best thinking</h2>
+              <p>Start with a template below or ask anything about your notes and documents.</p>
               <div className="suggestion-grid">
                 {[
-                  { icon: "✎", title: "Write & create", copy: "Shape a draft, plan, or idea", prompt: "Help me develop an idea into a clear, polished piece of writing." },
-                  { icon: "⌘", title: "Code & debug", copy: "Solve a technical problem", prompt: "Help me debug a coding problem. Ask for the relevant code and error if needed." },
-                  { icon: "▤", title: "Analyze data", copy: "Find patterns and explain them", prompt: "Help me analyze a dataset. Tell me what format or information you need." },
-                  { icon: "✳", title: "Learn something new", copy: "Make a tricky topic simple", prompt: "Teach me a topic clearly, starting with a simple explanation and a practical example." },
-                ].map((suggestion) => <button type="button" key={suggestion.title} onClick={() => void submitMessage(suggestion.prompt)}><span className="suggestion-icon" aria-hidden="true">{suggestion.icon}</span><strong>{suggestion.title}</strong><small>{suggestion.copy}</small><span className="suggestion-arrow" aria-hidden="true">↗</span></button>)}
+                  { icon: <EditIcon width={16} height={16} />, title: "Write & create", copy: "Shape a draft, plan, or idea", prompt: "Help me develop an idea into a clear, polished piece of writing." },
+                  { icon: <CodeIcon width={16} height={16} />, title: "Code & debug", copy: "Solve a technical problem", prompt: "Help me debug a coding problem. Ask for the relevant code and error if needed." },
+                  { icon: <ChartIcon width={16} height={16} />, title: "Analyze data", copy: "Find patterns and explain them", prompt: "Help me analyze a dataset. Tell me what format or information you need." },
+                  { icon: <BookIcon width={16} height={16} />, title: "Learn something new", copy: "Make a tricky topic simple", prompt: "Teach me a topic clearly, starting with a simple explanation and a practical example." },
+                ].map((suggestion) => (
+                  <button type="button" key={suggestion.title} onClick={() => void submitMessage(suggestion.prompt)}>
+                    <span className="suggestion-icon" aria-hidden="true">{suggestion.icon}</span>
+                    <strong>{suggestion.title}</strong>
+                    <small>{suggestion.copy}</small>
+                    <span className="suggestion-arrow" aria-hidden="true"><ArrowRightIcon width={14} height={14} /></span>
+                  </button>
+                ))}
               </div>
             </div> : messages.map((message, index) => <MessageBubble
               key={message.id}
@@ -1200,7 +1298,7 @@ export function Workspace() {
               canRegenerate={!busy && message.role === "assistant" && index === messages.length - 1 && messages[index - 1]?.role === "user"}
               onRegenerate={() => void regenerateLastResponse()}
             />)}
-            {busy && messages[messages.length - 1]?.content === "" && <div className="typing-row"><div className="assistant-avatar">✳</div><span className="typing-dots"><i /><i /><i /></span><span>Thinking</span></div>}
+            {busy && messages[messages.length - 1]?.content === "" && <div className="typing-row"><div className="assistant-avatar" aria-hidden="true"><BrandMarkIcon width={14} height={14} /></div><span className="typing-dots"><i /><i /><i /></span><span>Thinking</span></div>}
             <div ref={tailRef} />
           </div>
           <div className="composer-wrap">
@@ -1209,7 +1307,8 @@ export function Workspace() {
               <button type="button" className="text-button" onClick={() => setSection("voice")}>Open Voice assistant →</button>
               <label className="voice-mode-picker">Voice mode<select value={voiceMode} disabled={busy || isRecording || isTranscribing} onChange={(event) => setVoiceMode(event.target.value as "dictation" | "conversation")}><option value="dictation">Dictation · transcribe to text</option><option value="conversation">Conversation · ask and hear reply</option></select></label>
               <button type="button" className={`button voice-record-button ${isRecording ? "recording" : ""}`} onClick={() => void toggleVoiceRecording()} disabled={busy || isTranscribing || voiceLoading} aria-pressed={isRecording}>
-                <span aria-hidden="true">{isRecording ? "■" : "●"}</span>{isRecording ? "Stop recording" : isTranscribing ? "Transcribing…" : "Record voice"}
+                {isRecording ? <StopIcon width={13} height={13} /> : <VoiceIcon width={14} height={14} />}
+                <span>{isRecording ? "Stop recording" : isTranscribing ? "Transcribing…" : "Record voice"}</span>
               </button>
               <details className="voice-options">
                 <summary>Voice reply settings</summary>
@@ -1233,7 +1332,7 @@ export function Workspace() {
                   <select id="reply-speed" value={voiceRate} onChange={(event) => setVoiceRate(Number(event.target.value))}>
                     <option value={0.85}>0.85×</option><option value={1}>1×</option><option value={1.15}>1.15×</option><option value={1.3}>1.3×</option>
                   </select>
-                  <p className="voice-privacy-note">NVIDIA automatically detects speech in supported languages. Recordings are sent to NVIDIA for transcription and are not saved by this app. Reply voices vary by model and language.</p>
+                  <p className="voice-privacy-note">NVIDIA automatically detects speech in supported languages. Recordings are sent to NVIDIA for transcription and are not saved by this app.</p>
                 </fieldset>
               </details>
             </div>
@@ -1241,34 +1340,82 @@ export function Workspace() {
             {voiceStatus && !voiceError && <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
             {attachmentError && <div className="notice notice-error attachment-error" role="alert">{attachmentError}</div>}
             <form className="composer" onSubmit={(event) => { event.preventDefault(); void submitMessage(); }}>
-              {chatAttachments.length > 0 && <fieldset className="chat-attachments"><legend className="visually-hidden">Documents attached to next message</legend>{chatAttachments.map((file) => <span className="chat-attachment" key={file.id}>▤ {file.filename}<button type="button" className="convert-document-button" disabled={busy || uploadingAttachment || convertingDocumentId === file.id} onClick={() => void downloadConvertedDocument(file)}>{convertingDocumentId === file.id ? "Preparing…" : "Download Word"}</button><button type="button" aria-label={`Remove ${file.filename} from next message`} onClick={() => setChatAttachments((current) => current.filter((item) => item.id !== file.id))}>×</button></span>)}<button type="button" className="analyze-documents-button" disabled={busy || uploadingAttachment} onClick={() => void submitMessage(`Analyze the uploaded document${chatAttachments.length > 1 ? "s" : ""}. Summarize the key points, explain important details, and cite the document sources. ${draft.trim() ? `Also address this request: ${draft.trim()}` : ""}`)}>Analyze {chatAttachments.length > 1 ? "documents" : "document"}</button></fieldset>}
+              {chatAttachments.length > 0 && <fieldset className="chat-attachments"><legend className="visually-hidden">Documents attached to next message</legend>{chatAttachments.map((file) => <span className="chat-attachment" key={file.id}><DocumentIcon width={13} height={13} /> {file.filename}<button type="button" className="convert-document-button" disabled={busy || uploadingAttachment || convertingDocumentId === file.id} onClick={() => void downloadConvertedDocument(file)}>{convertingDocumentId === file.id ? "Preparing…" : "Download Word"}</button><button type="button" aria-label={`Remove ${file.filename} from next message`} onClick={() => setChatAttachments((current) => current.filter((item) => item.id !== file.id))}><CloseIcon width={13} height={13} /></button></span>)}<button type="button" className="analyze-documents-button" disabled={busy || uploadingAttachment} onClick={() => void submitMessage(`Analyze the uploaded document${chatAttachments.length > 1 ? "s" : ""}. Summarize the key points, explain important details, and cite the document sources. ${draft.trim() ? `Also address this request: ${draft.trim()}` : ""}`)}>Analyze {chatAttachments.length > 1 ? "documents" : "document"}</button></fieldset>}
               <textarea ref={composerRef} value={draft} onChange={(event) => updateDraft(event.target.value, event.currentTarget)} onKeyDown={onComposerKeyDown} placeholder="Message your assistant…" aria-label="Message your assistant" rows={1} maxLength={20_000} disabled={busy} />
-              <div className="composer-footer"><span className="composer-hints"><label className={`attach-button ${uploadingAttachment || busy ? "disabled" : ""}`} title="Attach documents or images for text extraction">{uploadingAttachment ? "Uploading…" : "＋ Add document"}<input type="file" accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,text/plain,text/markdown,text/csv,application/pdf,image/png,image/jpeg,image/webp,image/tiff,image/bmp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(event) => void uploadChatAttachment(event)} disabled={uploadingAttachment || busy} aria-label="Add a document or image" /></label><span><kbd>Enter</kbd> to send <span className="muted">·</span> <kbd>Shift + Enter</kbd> for a new line</span></span>{busy ? <button className="send-button stop-button" type="button" aria-label="Stop generation" title="Stop generation" onClick={stopGeneration}>■</button> : <button className="send-button" type="submit" aria-label="Send message" disabled={uploadingAttachment || (!draft.trim() && chatAttachments.length === 0)}>↑</button>}</div>
+              <div className="composer-footer">
+                <span className="composer-hints">
+                  <label className={`attach-button ${uploadingAttachment || busy ? "disabled" : ""}`} title="Attach documents or images for text extraction">
+                    <PlusIcon width={14} height={14} />
+                    <span>{uploadingAttachment ? "Uploading…" : "Add document"}</span>
+                    <input type="file" accept=".txt,.md,.csv,.pdf,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,text/plain,text/markdown,text/csv,application/pdf,image/png,image/jpeg,image/webp,image/tiff,image/bmp,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(event) => void uploadChatAttachment(event)} disabled={uploadingAttachment || busy} aria-label="Add a document or image" />
+                  </label>
+                  <span><kbd>Enter</kbd> to send <span className="muted">·</span> <kbd>Shift + Enter</kbd> for a new line</span>
+                </span>
+                {busy ? (
+                  <button className="send-button stop-button" type="button" aria-label="Stop generation" title="Stop generation" onClick={stopGeneration}><StopIcon width={15} height={15} /></button>
+                ) : (
+                  <button className="send-button" type="submit" aria-label="Send message" disabled={uploadingAttachment || (!draft.trim() && chatAttachments.length === 0)}><ArrowUpIcon width={17} height={17} /></button>
+                )}
+              </div>
             </form>
-            <p className="composer-note">AI can make mistakes. Check important information.</p>
+            <p className="composer-note">AI can make mistakes. Verify important information.</p>
           </div>
         </section>}
         {section === "voice" && <section className="content-page voice-assistant-page" aria-label="Voice assistant">
-          <div className="page-heading"><div><p className="eyebrow">SPEAK NATURALLY</p><h1>Voice assistant</h1><p className="page-description">Dictate a message for review or talk with your assistant and hear its response.</p></div><div className="heading-orb">♫</div></div>
-          <div className="voice-live-layout"><section className="panel voice-assistant-panel voice-assistant-live-left">
-            <h2>Assistant</h2><p className="voice-mode-description">Your conversation replies appear here. Select Conversation mode to send recognized speech and hear the answer.</p>
-            <div className="voice-assistant-live-messages" aria-live="polite">{messages.filter((message) => message.role === "assistant" && message.content.trim()).slice(-4).map((message) => <article key={message.id}><div className="message-meta"><strong>Assistant</strong><time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time></div><div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div><button type="button" className="text-button" onClick={() => void speakMessage(message)} disabled={!voiceId}>▶ Listen</button></article>)}{messages.filter((message) => message.role === "assistant" && message.content.trim()).length === 0 && <p className="search-empty">Assistant responses will show here.</p>}</div>
-          </section><div className={`panel voice-assistant-panel voice-assistant-live-right ${isRecording || liveListening ? "is-listening" : ""}`}>
-            <fieldset className="voice-mode-tabs"><legend className="visually-hidden">Choose voice mode</legend><button type="button" className={voiceMode === "dictation" ? "active" : ""} disabled={busy || isRecording || isTranscribing} onClick={() => setVoiceMode("dictation")}>Dictation</button><button type="button" className={voiceMode === "conversation" ? "active" : ""} disabled={busy || isRecording || isTranscribing} onClick={() => setVoiceMode("conversation")}>Conversation</button></fieldset>
-            <p className="voice-mode-description">{voiceMode === "dictation" ? "Speak naturally. Review and edit your transcript in chat before sending." : "Ask aloud and hear the assistant’s response read back to you."}</p>
-            <div className="voice-listening-indicator" aria-hidden="true"><span>♫</span></div>
-            <button type="button" className={`button voice-record-button voice-primary-action ${liveListening || isRecording ? "recording" : ""}`} onClick={() => liveListening ? stopVoiceAssistant() : startLiveTranscription()} disabled={busy || isTranscribing} aria-pressed={liveListening}><span aria-hidden="true">{liveListening ? "■" : "●"}</span>{liveListening ? "Stop live listening" : "Start live listening"}</button>
-            <button type="button" className="button voice-record-button" onClick={() => void toggleVoiceRecording()} disabled={busy || isTranscribing || liveListening}>{isRecording ? "Stop recording" : "Record, then transcribe"}</button>
-            {(isRecording || liveListening || isTranscribing || speakingId !== null) && <button type="button" className="button voice-stop-button" onClick={stopVoiceAssistant}>Stop voice assistant</button>}
-            <div className="live-transcript" aria-live="polite"><strong>Live transcription</strong><p>{liveTranscript || liveInterim || (liveListening ? "Listening… start speaking." : "Your recognized words will appear here as you speak.")}</p>{liveTranscript && liveInterim && <p className="transcript-interim">{liveInterim}</p>}{liveTranscript && <div className="voice-transcript-actions"><button type="button" className="text-button" onClick={() => void cleanCurrentTranscript()} disabled={transcriptBusy}>{transcriptBusy ? "Cleaning…" : "Clean up"}</button><button type="button" className="text-button" onClick={() => void copyVoiceText(liveTranscript)}>Copy</button><button type="button" className="text-button" onClick={() => listenToVoiceText(liveTranscript)} disabled={!voiceId}>Listen</button><button type="button" className="text-button" onClick={() => saveVoiceTranscript(liveTranscript)}>Save</button></div>}</div>
-            <section className="voice-history"><div className="voice-history-heading"><strong>Voice history</strong><button type="button" className="text-button" disabled={!voiceHistory.length} onClick={() => setVoiceHistory([])}>Clear history</button></div>{voiceHistory.length ? voiceHistory.map((entry) => <article key={entry.id}><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time><p>{entry.text}</p><div className="voice-transcript-actions"><button type="button" className="text-button" onClick={() => void copyVoiceText(entry.text)}>Copy</button><button type="button" className="text-button" disabled={!voiceId} onClick={() => listenToVoiceText(entry.text)}>Listen</button></div></article>) : <p className="search-empty">Saved transcripts will appear here.</p>}</section>
-            {!voiceError && <p className="voice-live-status" role="status" aria-live="polite">{voiceStatus || (voiceMode === "dictation" ? "Ready · speech language detected automatically" : voiceLoading ? "Loading reply voices…" : voiceId ? `Ready · replies in ${languageName(voiceLanguage)}` : "Ready · choose a reply voice below")}</p>}
-            <details className="voice-language-settings"><summary>Reply language and voice</summary><label className="voice-language-search">Search languages<input type="search" value={voiceLanguageSearch} onChange={(event) => setVoiceLanguageSearch(event.target.value)} placeholder="Search languages" aria-label="Search reply languages" /></label>
-            <div className="voice-language-list" role="listbox" aria-label="Available reply languages">{voiceOptions.languages.filter((language) => `${languageName(language)} ${language}`.toLowerCase().includes(voiceLanguageSearch.trim().toLowerCase())).map((language) => <button type="button" role="option" aria-selected={voiceLanguage.toLowerCase() === language.toLowerCase()} key={language} onClick={() => { setVoiceLanguage(language); setVoiceId(voiceOptions.voices.find((voice) => voice.language.toLowerCase() === language.toLowerCase())?.id || ""); }}>{languageName(language)} ({language}){voiceLanguage.toLowerCase() === language.toLowerCase() ? " ✓" : ""}</button>)}</div></details>
-            {voiceError && <div className="notice notice-error voice-notice" role="alert">{voiceError}</div>}
-            {voiceStatus && !voiceError && <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
-            <button type="button" className="text-button" onClick={() => setSection("chat")}>Return to conversations →</button>
-          </div></div>
+          <div className="page-heading">
+            <div>
+              <p className="eyebrow">Speak naturally</p>
+              <h1>Voice assistant</h1>
+              <p className="page-description">Dictate a message for review or talk with your assistant and hear its response.</p>
+            </div>
+            <div className="heading-orb" aria-hidden="true"><VoiceIcon width={22} height={22} /></div>
+          </div>
+          <div className="voice-live-layout">
+            <section className="panel voice-assistant-panel voice-assistant-live-left">
+              <h2>Assistant</h2>
+              <p className="voice-mode-description">Your conversation replies appear here. Select Conversation mode to send recognized speech and hear the answer.</p>
+              <div className="voice-assistant-live-messages" aria-live="polite">
+                {messages.filter((message) => message.role === "assistant" && message.content.trim()).slice(-4).map((message) => (
+                  <article key={message.id}>
+                    <div className="message-meta">
+                      <strong>Assistant</strong>
+                      <time>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time>
+                    </div>
+                    <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div>
+                    <button type="button" className="voice-listen-button" onClick={() => void speakMessage(message)} disabled={!voiceId}><VolumeIcon width={13} height={13} /> Listen</button>
+                  </article>
+                ))}
+                {messages.filter((message) => message.role === "assistant" && message.content.trim()).length === 0 && <p className="search-empty">Assistant responses will show here.</p>}
+              </div>
+            </section>
+            <div className={`panel voice-assistant-panel voice-assistant-live-right ${isRecording || liveListening ? "is-listening" : ""}`}>
+              <fieldset className="voice-mode-tabs"><legend className="visually-hidden">Choose voice mode</legend><button type="button" className={voiceMode === "dictation" ? "active" : ""} disabled={busy || isRecording || isTranscribing} onClick={() => setVoiceMode("dictation")}>Dictation</button><button type="button" className={voiceMode === "conversation" ? "active" : ""} disabled={busy || isRecording || isTranscribing} onClick={() => setVoiceMode("conversation")}>Conversation</button></fieldset>
+              <p className="voice-mode-description">{voiceMode === "dictation" ? "Speak naturally. Review and edit your transcript in chat before sending." : "Ask aloud and hear the assistant’s response read back to you."}</p>
+              <div className="voice-listening-indicator" aria-hidden="true"><VoiceIcon width={32} height={32} /></div>
+              <button type="button" className={`button button-primary voice-primary-action ${liveListening || isRecording ? "recording" : ""}`} onClick={() => liveListening ? stopVoiceAssistant() : startLiveTranscription()} disabled={busy || isTranscribing} aria-pressed={liveListening}>
+                {liveListening ? <StopIcon width={14} height={14} /> : <VoiceIcon width={16} height={16} />}
+                <span>{liveListening ? "Stop live listening" : "Start live listening"}</span>
+              </button>
+              <button type="button" className="button voice-record-button" onClick={() => void toggleVoiceRecording()} disabled={busy || isTranscribing || liveListening}>{isRecording ? "Stop recording" : "Record, then transcribe"}</button>
+              {(isRecording || liveListening || isTranscribing || speakingId !== null) && <button type="button" className="button voice-stop-button" onClick={stopVoiceAssistant}>Stop voice assistant</button>}
+              <div className="live-transcript" aria-live="polite">
+                <strong>Live transcription</strong>
+                <p>{liveTranscript || liveInterim || (liveListening ? "Listening… start speaking." : "Your recognized words will appear here as you speak.")}</p>
+                {liveTranscript && liveInterim && <p className="transcript-interim">{liveInterim}</p>}
+                {liveTranscript && <div className="voice-transcript-actions"><button type="button" className="text-button" onClick={() => void cleanCurrentTranscript()} disabled={transcriptBusy}>{transcriptBusy ? "Cleaning…" : "Clean up"}</button><button type="button" className="text-button" onClick={() => void copyVoiceText(liveTranscript)}>Copy</button><button type="button" className="text-button" onClick={() => listenToVoiceText(liveTranscript)} disabled={!voiceId}>Listen</button><button type="button" className="text-button" onClick={() => saveVoiceTranscript(liveTranscript)}>Save</button></div>}
+              </div>
+              <section className="voice-history">
+                <div className="voice-history-heading"><strong>Voice history</strong><button type="button" className="text-button" disabled={!voiceHistory.length} onClick={() => setVoiceHistory([])}>Clear history</button></div>
+                {voiceHistory.length ? voiceHistory.map((entry) => <article key={entry.id}><time>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.createdAt))}</time><p>{entry.text}</p><div className="voice-transcript-actions"><button type="button" className="text-button" onClick={() => void copyVoiceText(entry.text)}>Copy</button><button type="button" className="text-button" disabled={!voiceId} onClick={() => listenToVoiceText(entry.text)}>Listen</button></div></article>) : <p className="search-empty">Saved transcripts will appear here.</p>}
+              </section>
+              {!voiceError && <p className="voice-live-status" role="status" aria-live="polite">{voiceStatus || (voiceMode === "dictation" ? "Ready · speech language detected automatically" : voiceLoading ? "Loading reply voices…" : voiceId ? `Ready · replies in ${languageName(voiceLanguage)}` : "Ready · choose a reply voice below")}</p>}
+              <details className="voice-language-settings"><summary>Reply language and voice</summary><label className="voice-language-search">Search languages<input type="search" value={voiceLanguageSearch} onChange={(event) => setVoiceLanguageSearch(event.target.value)} placeholder="Search languages" aria-label="Search reply languages" /></label>
+              <div className="voice-language-list" role="listbox" aria-label="Available reply languages">{voiceOptions.languages.filter((language) => `${languageName(language)} ${language}`.toLowerCase().includes(voiceLanguageSearch.trim().toLowerCase())).map((language) => <button type="button" role="option" aria-selected={voiceLanguage.toLowerCase() === language.toLowerCase()} key={language} onClick={() => { setVoiceLanguage(language); setVoiceId(voiceOptions.voices.find((voice) => voice.language.toLowerCase() === language.toLowerCase())?.id || ""); }}>{languageName(language)} ({language}){voiceLanguage.toLowerCase() === language.toLowerCase() ? " ✓" : ""}</button>)}</div></details>
+              {voiceError && <div className="notice notice-error voice-notice" role="alert">{voiceError}</div>}
+              {voiceStatus && !voiceError && <p className="voice-status" role="status" aria-live="polite">{voiceStatus}</p>}
+              <button type="button" className="text-button" onClick={() => setSection("chat")}>Return to conversations →</button>
+            </div>
+          </div>
         </section>}
         {section === "memories" && <MemoryPanel />}
         {section === "documents" && <DocumentsPanel />}
@@ -1315,7 +1462,7 @@ function MessageBubble({ message, isSpeaking, onListen, onStop, canRegenerate, o
   }
   return (
     <article className={`message-row ${isAssistant ? "assistant-message" : "user-message"}`}>
-      {isAssistant && <div className="assistant-avatar" aria-hidden="true">✳</div>}
+      {isAssistant && <div className="assistant-avatar" aria-hidden="true"><BrandMarkIcon width={14} height={14} /></div>}
       <div className="message-content-wrap">
         <div className="message-meta"><strong>{isAssistant ? "Assistant" : "You"}</strong><time dateTime={message.created_at}>{new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(message.created_at))}</time></div>
         <div className="message-content">{isAssistant ? <div className="markdown-body"><ReactMarkdown
@@ -1330,12 +1477,12 @@ function MessageBubble({ message, isSpeaking, onListen, onStop, canRegenerate, o
           }}
         >{message.content}</ReactMarkdown></div> : <p>{message.content}</p>}</div>
         {isAssistant && message.content.trim() && <div className="response-actions">
-          <button type="button" className="voice-listen-button" onClick={copyResponse} aria-label="Copy assistant response" title={copyStatus || "Copy response"}>{copyStatus || "Copy"}</button>
-          <button type="button" className="voice-listen-button" onClick={() => void exportAsWord()} disabled={exporting} aria-label="Download professional Word document" title={exportStatus || "Download formatted Word document"}>{exporting ? "Preparing…" : exportStatus || "Download Word"}</button>
-          <button type="button" className="voice-listen-button" onClick={isSpeaking ? onStop : onListen} aria-label={isSpeaking ? "Stop spoken reply" : "Listen to assistant reply"}>{isSpeaking ? "■ Stop" : "▶ Listen"}</button>
-          {canRegenerate && <button type="button" className="voice-listen-button" onClick={onRegenerate} aria-label="Regenerate assistant response">↻ Regenerate</button>}
+          <button type="button" className="voice-listen-button" onClick={copyResponse} aria-label="Copy assistant response" title={copyStatus || "Copy response"}><CopyIcon width={13} height={13} /> {copyStatus || "Copy"}</button>
+          <button type="button" className="voice-listen-button" onClick={() => void exportAsWord()} disabled={exporting} aria-label="Download professional Word document" title={exportStatus || "Download formatted Word document"}><DownloadIcon width={13} height={13} /> {exporting ? "Preparing…" : exportStatus || "Download Word"}</button>
+          <button type="button" className="voice-listen-button" onClick={isSpeaking ? onStop : onListen} aria-label={isSpeaking ? "Stop spoken reply" : "Listen to assistant reply"}>{isSpeaking ? <StopIcon width={13} height={13} /> : <VolumeIcon width={13} height={13} />} {isSpeaking ? "Stop" : "Listen"}</button>
+          {canRegenerate && <button type="button" className="voice-listen-button" onClick={onRegenerate} aria-label="Regenerate assistant response"><RefreshIcon width={13} height={13} /> Regenerate</button>}
         </div>}
-        {isAssistant && message.sources.length > 0 && <details className="source-list"><summary>Sources from your knowledge base <span>{message.sources.length}</span></summary><div className="source-cards">{message.sources.map((source) => <article key={`${source.document_id}-${source.excerpt.slice(0, 20)}`}><strong>▤ {source.filename}</strong><p>{source.excerpt}</p></article>)}</div></details>}
+        {isAssistant && message.sources.length > 0 && <details className="source-list"><summary>Sources from your knowledge base <span>{message.sources.length}</span></summary><div className="source-cards">{message.sources.map((source) => <article key={`${source.document_id}-${source.excerpt.slice(0, 20)}`}><strong><DocumentIcon width={13} height={13} /> {source.filename}</strong><p>{source.excerpt}</p></article>)}</div></details>}
       </div>
     </article>
   );

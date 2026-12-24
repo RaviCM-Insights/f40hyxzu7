@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
+import { ArrowRightIcon, BrandMarkIcon } from "@/components/icons";
 import { api } from "@/lib/api";
 
 export function ResetPasswordScreen() {
@@ -47,13 +48,11 @@ export function ResetPasswordScreen() {
 
   return (
     <main className="auth-page">
-      <div className="auth-ambient ambient-one" />
-      <div className="auth-ambient ambient-two" />
       <section className="auth-card">
-        <div className="brand-mark large-mark" aria-hidden="true">✳</div>
-        <p className="eyebrow">YOUR PRIVATE WORKSPACE</p>
-        <h1>Choose a new password.</h1>
-        <p className="auth-copy">Use at least 12 characters. You’ll need to sign in again after your password changes.</p>
+        <div className="brand-mark large-mark" aria-hidden="true"><BrandMarkIcon width={20} height={20} /></div>
+        <p className="eyebrow">Account recovery</p>
+        <h1>Choose a new password</h1>
+        <p className="auth-copy">Use at least 12 characters. You will need to sign in again after your password changes.</p>
         {!ready ? <p className="notice notice-neutral" role="status">Checking your reset link…</p> : message ? <>
           <p className="notice notice-success" role="status">{message}</p>
           <p className="auth-switch"><Link className="text-button" href="/">Sign in with your new password</Link></p>
@@ -68,12 +67,13 @@ export function ResetPasswordScreen() {
           <p className="field-hint">Use 12–256 characters and enter the same password twice.</p>
           {error && <div className="notice notice-error" role="alert">{error}</div>}
           <button className="button button-primary auth-submit" type="submit" disabled={busy}>
-            {busy ? "Updating password…" : "Update password"}<span aria-hidden="true">↗</span>
+            <span>{busy ? "Updating password…" : "Update password"}</span>
+            <ArrowRightIcon width={16} height={16} />
           </button>
         </form>}
         <p className="auth-footnote">Your memories are only saved when you choose to add them.</p>
       </section>
-      <div className="auth-footer">Personal AI Workspace <span>·</span> built around your data</div>
+      <div className="auth-footer">Personal AI Workspace <span aria-hidden="true">·</span> built around your data</div>
     </main>
   );
 }

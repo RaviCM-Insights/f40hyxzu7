@@ -3,6 +3,7 @@
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 
+import { ArrowRightIcon, CloseIcon, DownloadIcon, LogoutIcon, SettingsIcon, ShieldIcon, TerminalIcon } from "@/components/icons";
 import { api } from "@/lib/api";
 import type { AssistantSettings, ToolInfo, User } from "@/types";
 
@@ -111,26 +112,73 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
 
   return (
     <section className="content-page settings-page">
-      <div className="page-heading"><div><p className="eyebrow">MAKE IT YOURS</p><h1>Settings & tools</h1><p className="page-description">Choose how your assistant responds, control its tools, and manage your data.</p></div><div className="heading-orb settings-orb">⚙</div></div>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">Workspace configuration</p>
+          <h1>Settings &amp; tools</h1>
+          <p className="page-description">Choose how your assistant responds, control its tools, and manage your account data.</p>
+        </div>
+        <div className="heading-orb" aria-hidden="true"><SettingsIcon width={22} height={22} /></div>
+      </div>
       {error && <div className="notice notice-error" role="alert">{error}</div>}
       {notice && <div className="notice notice-success" role="status">{notice}</div>}
       <div className="settings-layout">
         <form className="panel settings-panel" onSubmit={save}>
-          <div className="panel-heading"><div className="panel-icon blue">◉</div><div><h2>Assistant preferences</h2><p>Applied to new responses</p></div></div>
+          <div className="panel-heading">
+            <div className="panel-icon" aria-hidden="true"><SettingsIcon width={18} height={18} /></div>
+            <div><h2>Assistant preferences</h2><p>Applied to new responses</p></div>
+          </div>
           <label htmlFor="model-choice">AI model</label>
-          {models.length > 0 ? <select id="model-choice" value={settings.model_id || ""} onChange={(event) => setSettings((value) => ({ ...value, model_id: event.target.value || null }))}><option value="">Use the server default</option>{models.map((model) => <option key={model} value={model}>{model}</option>)}</select> : <div className="notice notice-neutral" role="note">{modelMessage || "No models are available."} Configure one or more NVIDIA API keys in the API environment or desktop provider settings to load account-accessible models.</div>}
+          {models.length > 0 ? (
+            <select id="model-choice" value={settings.model_id || ""} onChange={(event) => setSettings((value) => ({ ...value, model_id: event.target.value || null }))}>
+              <option value="">Use the server default</option>
+              {models.map((model) => <option key={model} value={model}>{model}</option>)}
+            </select>
+          ) : (
+            <div className="notice notice-neutral" role="note">
+              {modelMessage || "No models are available."} Configure an API key (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `NVIDIA_API_KEY`) in the server environment to load models.
+            </div>
+          )}
           <label htmlFor="response-style">Response style</label>
-          <select id="response-style" value={settings.response_style} onChange={(event) => setSettings((value) => ({ ...value, response_style: event.target.value as AssistantSettings["response_style"] }))}><option value="clear">Clear and balanced</option><option value="concise">Concise</option><option value="detailed">Detailed</option></select>
+          <select id="response-style" value={settings.response_style} onChange={(event) => setSettings((value) => ({ ...value, response_style: event.target.value as AssistantSettings["response_style"] }))}>
+            <option value="clear">Clear and balanced</option>
+            <option value="concise">Concise</option>
+            <option value="detailed">Detailed</option>
+          </select>
           <label htmlFor="timezone">Time zone for date and time tool</label>
           <input id="timezone" value={settings.timezone} onChange={(event) => setSettings((value) => ({ ...value, timezone: event.target.value }))} placeholder="Asia/Kolkata" />
-          <div className="tool-permissions"><strong>Available tools</strong><p>These tools run only when you call them.</p>{Object.entries(toolLabels).map(([id, item]) => <label className="toggle-row" key={id}><span><b>{item.label}</b><small>{id === "calculator" ? "Safe arithmetic" : id === "current_time" ? "Read-only time lookup" : "Search your uploaded files"}</small></span><input type="checkbox" checked={settings.enabled_tools.includes(id)} onChange={(event) => setSettings((value) => ({ ...value, enabled_tools: event.target.checked ? [...value.enabled_tools, id] : value.enabled_tools.filter((name) => name !== id) }))} /></label>)}</div>
-          <p className="field-hint">The NVIDIA API key is read only by the API server and is never stored in this page.</p>
+          <div className="tool-permissions">
+            <strong>Available tools</strong>
+            <p>These tools run only when you invoke them.</p>
+            {Object.entries(toolLabels).map(([id, item]) => (
+              <label className="toggle-row" key={id}>
+                <span>
+                  <b>{item.label}</b>
+                  <small>{id === "calculator" ? "Safe arithmetic" : id === "current_time" ? "Read-only time lookup" : "Search your uploaded files"}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.enabled_tools.includes(id)}
+                  onChange={(event) => setSettings((value) => ({
+                    ...value,
+                    enabled_tools: event.target.checked
+                      ? [...value.enabled_tools, id]
+                      : value.enabled_tools.filter((name) => name !== id),
+                  }))}
+                />
+              </label>
+            ))}
+          </div>
+          <p className="field-hint">Provider API keys are read strictly on the server and are never exposed to the browser.</p>
           <button type="submit" className="button button-primary" disabled={busy || !settingsLoaded}>{busy ? "Saving…" : "Save preferences"}</button>
         </form>
 
         <div className="settings-side-column">
           <section className="panel tool-runner">
-            <div className="panel-heading"><div className="panel-icon lavender">⌘</div><div><h2>Run a safe tool</h2><p>Inputs are validated and execution is audited.</p></div></div>
+            <div className="panel-heading">
+              <div className="panel-icon" aria-hidden="true"><TerminalIcon width={18} height={18} /></div>
+              <div><h2>Run a safe tool</h2><p>Inputs are validated before execution.</p></div>
+            </div>
             <form onSubmit={runTool}>
               <label htmlFor="tool-select">Tool</label>
               <select id="tool-select" value={toolName} onChange={(event) => { setToolName(event.target.value); setToolValue(""); setToolResult(""); }}>
@@ -139,33 +187,54 @@ export function SettingsPanel({ user, onSignOut, onAccountDeleted }: { user: Use
               {selectedTool && <p className="tool-description">{selectedTool.description}</p>}
               <label htmlFor="tool-input">{inputLabel}</label>
               <input id="tool-input" value={toolValue} onChange={(event) => setToolValue(event.target.value)} placeholder={inputPlaceholder} required={toolName !== "current_time"} />
-              <button type="submit" className="button button-dark" disabled={!selectedTool || toolBusy}>{toolBusy ? "Running…" : "Run tool"} <span>→</span></button>
+              <button type="submit" className="button button-dark" disabled={!selectedTool || toolBusy}>
+                {toolBusy ? "Running…" : "Run tool"} <ArrowRightIcon width={14} height={14} />
+              </button>
             </form>
             {toolResult && <pre className="tool-output" aria-live="polite">{toolResult}</pre>}
           </section>
 
           <section className="panel account-panel">
-            <div className="panel-heading"><div className="panel-icon peach">⌑</div><div><h2>Your account</h2><p>{user.email}</p></div></div>
-            <button type="button" className="account-action" onClick={() => void exportAccount()}><span>⇩</span><span><b>Export your data</b><small>Download conversations, memories, and documents as JSON</small></span><i>→</i></button>
-            <button type="button" className="account-action" onClick={onSignOut}><span>↗</span><span><b>Log out</b><small>End your session on this browser and invalidate active sessions</small></span><i>→</i></button>
-            <button type="button" className="account-action danger-action" onClick={() => { setError(""); setDeleteOpen(true); }}><span>×</span><span><b>Delete account</b><small>Permanently remove your private data</small></span><i>→</i></button>
-            {deleteOpen && <fieldset className="delete-confirmation" aria-labelledby="delete-account-heading">
-              <legend id="delete-account-heading">Confirm account deletion</legend>
-              <p>This permanently deletes your conversations, memories, documents, and account. Enter your password and type <strong>DELETE</strong> to continue.</p>
-              <label htmlFor="delete-account-password">Current password</label>
-              <input id="delete-account-password" type="password" autoComplete="current-password" minLength={12} maxLength={256} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
-              <label htmlFor="delete-account-confirmation">Type DELETE to confirm</label>
-              <input id="delete-account-confirmation" autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
-              <div className="delete-confirmation-actions">
-                <button type="button" className="button button-secondary" onClick={closeDeleteConfirmation} disabled={deletingAccount}>Cancel</button>
-                <button type="button" className="button button-danger" onClick={() => void deleteAccount()} disabled={deletingAccount || deleteConfirmation !== "DELETE" || deletePassword.length < 12}>{deletingAccount ? "Deleting…" : "Permanently delete"}</button>
-              </div>
-            </fieldset>}
+            <div className="panel-heading">
+              <div className="panel-icon" aria-hidden="true"><ShieldIcon width={18} height={18} /></div>
+              <div><h2>Your account</h2><p>{user.email}</p></div>
+            </div>
+            <button type="button" className="account-action" onClick={() => void exportAccount()}>
+              <span><DownloadIcon width={16} height={16} /></span>
+              <span><b>Export your data</b><small>Download conversations, memories, and documents as JSON</small></span>
+              <ArrowRightIcon width={14} height={14} />
+            </button>
+            <button type="button" className="account-action" onClick={onSignOut}>
+              <span><LogoutIcon width={16} height={16} /></span>
+              <span><b>Log out</b><small>End your session on this browser and invalidate active sessions</small></span>
+              <ArrowRightIcon width={14} height={14} />
+            </button>
+            <button type="button" className="account-action danger-action" onClick={() => { setError(""); setDeleteOpen(true); }}>
+              <span><CloseIcon width={16} height={16} /></span>
+              <span><b>Delete account</b><small>Permanently remove your private data</small></span>
+              <ArrowRightIcon width={14} height={14} />
+            </button>
+            {deleteOpen && (
+              <fieldset className="delete-confirmation" aria-labelledby="delete-account-heading">
+                <legend id="delete-account-heading">Confirm account deletion</legend>
+                <p>This permanently deletes your conversations, memories, documents, and account. Enter your password and type <strong>DELETE</strong> to continue.</p>
+                <label htmlFor="delete-account-password">Current password</label>
+                <input id="delete-account-password" type="password" autoComplete="current-password" minLength={12} maxLength={256} value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+                <label htmlFor="delete-account-confirmation">Type DELETE to confirm</label>
+                <input id="delete-account-confirmation" autoComplete="off" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
+                <div className="delete-confirmation-actions">
+                  <button type="button" className="button button-secondary" onClick={closeDeleteConfirmation} disabled={deletingAccount}>Cancel</button>
+                  <button type="button" className="button button-danger" onClick={() => void deleteAccount()} disabled={deletingAccount || deleteConfirmation !== "DELETE" || deletePassword.length < 12}>{deletingAccount ? "Deleting…" : "Permanently delete"}</button>
+                </div>
+              </fieldset>
+            )}
           </section>
         </div>
       </div>
-      <div className="privacy-note"><span>⌑</span><p><strong>Integrations are not connected.</strong> Email, calendar, and web search are not active in this release.</p></div>
+      <div className="privacy-note">
+        <span aria-hidden="true"><ShieldIcon width={18} height={18} /></span>
+        <p><strong>Private workspace boundary.</strong> External email, calendar, and web search integrations are not connected in this release.</p>
+      </div>
     </section>
   );
 }
-
