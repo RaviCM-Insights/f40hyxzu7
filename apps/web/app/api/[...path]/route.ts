@@ -60,6 +60,8 @@ function jsonError(status: number, detail: string | { code: string; message: str
 function isHttpsRequest(request: NextRequest): boolean {
   const proto = request.headers.get("x-forwarded-proto");
   if (proto) return proto.split(",")[0].trim().toLowerCase() === "https";
+  const origin = request.headers.get("origin") || request.headers.get("referer");
+  if (origin?.startsWith("https://")) return true;
   return request.nextUrl.protocol === "https:";
 }
 
