@@ -86,6 +86,8 @@ npm ci
 npm run dev
 ```
 
+The web app has its own `apps/web/package-lock.json` for local development, CI, Docker, and Windows packaging. For commands from the repository root, install with `npm --prefix apps/web ci`, then use the root `npm run dev`, `npm run typecheck`, or `npm run build` shortcuts.
+
 The root `.env` is read by the API. In local development, the browser calls the same-origin `/api` proxy, which forwards to `API_INTERNAL_URL`; this avoids direct browser-to-API CORS configuration. Do not put the NVIDIA key in `apps/web/.env.local`.
 
 ## Environment variables
