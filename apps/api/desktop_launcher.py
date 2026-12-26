@@ -12,7 +12,7 @@ from alembic.config import Config
 
 def resource_root() -> Path:
     if getattr(sys, "frozen", False):
-        return Path(getattr(sys, "_MEIPASS"))
+        return Path(sys._MEIPASS)
     return Path(__file__).resolve().parent
 
 

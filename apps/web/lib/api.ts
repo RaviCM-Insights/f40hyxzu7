@@ -1,4 +1,18 @@
-import type { AssistantSettings, AuthResponse, Conversation, DocumentFile, Memory, Message, Source, SpeechVoiceOptions, ToolInfo, User } from "@/types";
+import type {
+  AcademyPreferences,
+  AcademyState,
+  AssistantSettings,
+  AuthResponse,
+  Conversation,
+  DemoJournalEntry,
+  DocumentFile,
+  Memory,
+  Message,
+  Source,
+  SpeechVoiceOptions,
+  ToolInfo,
+  User,
+} from "@/types";
 
 // Use the Next.js same-origin proxy by default so browser cookies are not split
 // between localhost/127.0.0.1 and direct API calls do not depend on CORS.
@@ -31,7 +45,7 @@ function csrfToken(): string {
   return "";
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData) && init.body !== undefined) headers.set("Content-Type", "application/json");
   if (init.method && !["GET", "HEAD", "OPTIONS"].includes(init.method.toUpperCase())) {
@@ -39,19 +53,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (token) headers.set("X-CSRF-Token", token);
   }
   let response: Response;
-  const timeoutController = !init.signal ? new AbortController() : null;
-  const timeoutId = timeoutController ? globalThis.setTimeout(() => timeoutController.abort(), 15_000) : null;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers,
-      credentials: "include",
-      signal: init.signal ?? timeoutController?.signal,
-    });
+    response = await fetch(`${API_BASE}${path}`, { ...init, headers, credentials: "include" });
   } catch {
     throw new ApiError("Cannot reach the API server. Start the API and web servers, then retry.", 0);
-  } finally {
-    if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
   }
   if (response.status === 204) return undefined as T;
   const contentType = response.headers.get("content-type") || "";
@@ -63,6 +68,35 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(message, response.status, code);
   }
   return body as T;
+}
+
+export async function requestFile(path: string, body: unknown): Promise<Blob> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const token = csrfToken();
+  if (token) headers.set("X-CSRF-Token", token);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Cannot reach the API server. Start the API and retry.", 0);
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    const detail = typeof payload === "object" && payload !== null ? payload.detail : undefined;
+    const message = typeof detail === "string" ? detail
+      : typeof detail === "object" && detail !== null && "message" in detail && typeof detail.message === "string" ? detail.message
+      : response.status >= 500 ? "The document could not be exported. Check the API logs, then retry."
+      : `Request failed (${response.status})`;
+    throw new ApiError(message, response.status, typeof detail === "object" && detail !== null && "code" in detail && typeof detail.code === "string" ? detail.code : undefined);
+  }
+  const file = await response.blob();
+  if (!file.size) throw new ApiError("The document export was empty.", response.status);
+  return file;
 }
 
 export const api = {
@@ -92,6 +126,7 @@ export const api = {
   },
   me: () => request<User>("/auth/me"),
   login: (email: string, password: string) => request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  demoStudentLogin: () => request<AuthResponse>("/auth/demo-student", { method: "POST" }),
   register: (email: string, password: string) => request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify({ email, password }) }),
   requestPasswordReset: (email: string) => request<{ message: string }>("/auth/password-reset/request", { method: "POST", body: JSON.stringify({ email }) }),
   confirmPasswordReset: (token: string, password: string, confirmPassword: string) => request<{ message: string }>("/auth/password-reset/confirm", {
@@ -114,12 +149,45 @@ export const api = {
   reindexDocument: (id: string) => request<DocumentFile>(`/documents/${id}/reindex`, { method: "POST" }),
   settings: () => request<AssistantSettings>("/settings"),
   saveSettings: (settings: AssistantSettings) => request<AssistantSettings>("/settings", { method: "PUT", body: JSON.stringify(settings) }),
-  models: () => request<{ models: string[] }>("/settings/models"),
+  models: (refresh = false) =>
+    request<{ models: string[]; warnings?: string[]; configuredProviders?: string[] }>(
+      refresh ? "/settings/models?refresh=1" : "/settings/models",
+    ),
   tools: () => request<{ tools: ToolInfo[] }>("/tools"),
   runTool: (name: string, input: Record<string, unknown>) => request<Record<string, unknown>>(`/tools/${name}`, { method: "POST", body: JSON.stringify(input) }),
+  generateImage: async (prompt: string, signal?: AbortSignal): Promise<Blob> => {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const token = csrfToken();
+    if (token) headers.set("X-CSRF-Token", token);
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/tools/image-generation`, {
+        method: "POST",
+        headers,
+        credentials: "include",
+        body: JSON.stringify({ prompt }),
+        signal,
+      });
+    } catch {
+      throw new ApiError("Cannot reach the image-generation service. Start the API and retry.", 0);
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const detail = typeof body === "object" && body !== null ? body.detail : undefined;
+      const message = typeof detail === "string" ? detail : typeof detail?.message === "string" ? detail.message : "Image generation failed. Retry the request.";
+      throw new ApiError(message, response.status, typeof detail === "object" && detail !== null ? detail.code : undefined);
+    }
+    const image = await response.blob();
+    if (!image.size || !["image/jpeg", "image/png", "image/webp"].includes(image.type)) {
+      throw new ApiError("The image service returned an unsupported image.", response.status);
+    }
+    return image;
+  },
   exportData: () => request<Record<string, unknown>>("/account/export"),
   deleteAccount: (password: string) => request<void>("/account", { method: "DELETE", body: JSON.stringify({ password }) }),
-  speechVoices: () => request<SpeechVoiceOptions>("/voice/voices"),
+  speechVoices: (signal?: AbortSignal) => request<SpeechVoiceOptions>("/voice/voices", { signal }),
+  voiceReply: (text: string, history: { question: string; reply: string }[], signal: AbortSignal) =>
+    request<{ reply: string }>("/voice/reply", { method: "POST", body: JSON.stringify({ text, history }), signal }),
   transcribeAudio: (audio: File, signal?: AbortSignal) => {
     const form = new FormData();
     form.set("file", audio);
@@ -130,7 +198,7 @@ export const api = {
     body: JSON.stringify({ text }),
     signal,
   }),
-  synthesizeSpeech: async (text: string, language: string, voice: string): Promise<Blob> => {
+  synthesizeSpeech: async (text: string, language: string, voice: string, signal?: AbortSignal): Promise<Blob> => {
     const headers = new Headers({ "Content-Type": "application/json" });
     const token = csrfToken();
     if (token) headers.set("X-CSRF-Token", token);
@@ -141,6 +209,7 @@ export const api = {
         headers,
         credentials: "include",
         body: JSON.stringify({ text, language, voice }),
+        signal,
       });
     } catch {
       throw new ApiError("Cannot reach the voice service. Check the API server and retry.", 0);
@@ -200,6 +269,65 @@ export const api = {
     }
     return response.blob();
   },
+  academyState: () => request<AcademyState>("/academy/state"),
+  toggleAcademyTopic: (topicId: string, topicTitle: string, completed: boolean) =>
+    request<AcademyState>("/academy/topics/toggle", {
+      method: "POST",
+      body: JSON.stringify({ topicId, topicTitle, completed }),
+    }),
+  toggleAcademyChapter: (chapterId: string, chapterTitle: string, completed: boolean) =>
+    request<AcademyState>("/academy/chapters/toggle", {
+      method: "POST",
+      body: JSON.stringify({ chapterId, chapterTitle, completed }),
+    }),
+  toggleAcademyCandlestick: (patternId: string, patternTitle: string, mastered: boolean) =>
+    request<AcademyState>("/academy/candlesticks/toggle", {
+      method: "POST",
+      body: JSON.stringify({ patternId, patternTitle, mastered }),
+    }),
+  recordAcademyQuiz: (payload: {
+    scope: "roadmap" | "book" | "candlestick" | "lab";
+    targetId: string;
+    title: string;
+    score: number;
+    total: number;
+    weakAreas?: string[];
+  }) =>
+    request<AcademyState>("/academy/quiz", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  createJournalEntry: (
+    payload: Omit<DemoJournalEntry, "id" | "plannedRR" | "realizedR" | "outcome" | "createdAt">,
+  ) =>
+    request<AcademyState>("/academy/journal", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteJournalEntry: (id: string) =>
+    request<AcademyState>(`/academy/journal/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  saveAcademyPreferences: (prefs: Partial<AcademyPreferences>) =>
+    request<AcademyState>("/academy/preferences", {
+      method: "PUT",
+      body: JSON.stringify(prefs),
+    }),
+  resetAcademyProgress: () => request<AcademyState>("/academy/reset", { method: "POST" }),
+  askTradingTutor: (payload: {
+    message: string;
+    context?: {
+      section?: string;
+      topicTitle?: string;
+      bookTitle?: string;
+      candlestickTitle?: string;
+      calculatorTitle?: string;
+      labTitle?: string;
+    };
+    history?: { role: "user" | "assistant"; content: string }[];
+  }) =>
+    request<{ reply: string; sources: Source[]; model: string; state: AcademyState }>("/academy/tutor", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };
 
 export async function streamMessage(

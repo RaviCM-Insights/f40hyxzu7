@@ -2,6 +2,15 @@
 const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  allowedDevOrigins: [
+    "**.run.app",
+    "*.run.app",
+    "*.asia-east1.run.app",
+    "ais-dev-sb34if7sg7ctf6xyyvxpto-437336331938.asia-east1.run.app",
+    "ais-pre-sb34if7sg7ctf6xyyvxpto-437336331938.asia-east1.run.app",
+    "localhost",
+    "127.0.0.1",
+  ],
   async headers() {
     return [
       {
@@ -21,3 +30,4 @@ const nextConfig = {
 };
 
 export default nextConfig;
+

@@ -28,10 +28,10 @@ def assistant_instructions(
         attached_ids = {item.id for item in attached}
         documents = [item for item in documents if item["document_id"] not in attached_ids]
         for item in attached:
-            excerpt = item.content[:8_000].strip()
+            excerpt = item.content[:4_000].strip()
             if excerpt:
                 documents.insert(0, {"document_id": item.id, "filename": item.filename, "excerpt": excerpt, "score": 1.0})
-        documents = documents[:4]
+        documents = documents[:12]
     style = user.preferences.get("response_style", "clear")
     style_hint = {
         "concise": "Keep answers brief unless the user asks for depth.",

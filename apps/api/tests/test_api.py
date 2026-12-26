@@ -18,6 +18,23 @@ from app.main import _auth_attempts, _voice_attempts
 from app.voice.dependencies import get_speech_provider
 
 
+def test_iteracompute_dotenv(tmp_path, monkeypatch) -> None:
+    for name in settings.llm_provider_configs:
+        for suffix in ("_API_KEY", "_API_KEYS", "_MODEL"):
+            monkeypatch.delenv(name.upper() + suffix, raising=False)
+    env = tmp_path / ".env"
+    env.write_text(
+        "ITERACOMPUTE_API_KEY=single\nITERACOMPUTE_API_KEYS=a;b\nITERACOMPUTE_MODEL=test-model\n",
+        encoding="utf-8-sig",
+    )
+    configured = Settings(_env_file=env)
+    assert configured.llm_provider_configs["IteraCompute"] == (
+        ["a", "b", "single"], "https://api.iteracompute.com/v1"
+    )
+    assert configured.default_model == "iteracompute::test-model"
+    assert Settings(_env_file=None, openai_api_key="example").default_model is None
+
+
 def test_settings_normalize_multiple_nvidia_api_keys() -> None:
     configured = Settings(nvidia_api_keys="key-a; key-b\nkey-a", nvidia_api_key="key-c")
 
@@ -157,8 +174,34 @@ def test_browser_mutation_rejects_a_foreign_origin(client: TestClient) -> None:
 
 def test_voice_routes_require_authentication(client: TestClient) -> None:
     assert client.get("/voice/voices").status_code == 401
+    assert client.post("/voice/reply", json={"text": "Hello"}).status_code == 401
     assert client.post("/voice/transcribe", files={"file": ("recording.wav", b"bad", "audio/wav")}).status_code == 401
     assert client.post("/voice/synthesize", json={"text": "Hello.", "language": "en-US"}).status_code == 401
+
+
+def test_spoken_replies_use_only_voice_history_and_do_not_change_text_chats(client: TestClient) -> None:
+    headers = csrf(register(client))
+    provider = EchoProvider()
+    client.app.dependency_overrides[get_provider] = lambda: provider
+    typed_id = client.post("/conversations", json={"title": "Typed conversation"}, headers=headers).json()["id"]
+    messages_url = f"/conversations/{typed_id}/messages"
+    assert client.post(messages_url, json={"content": "A private typed question"}, headers=headers).status_code == 200
+    original_chats = client.get("/conversations").json()
+    original_messages = client.get(messages_url).json()
+
+    payload = {"text": "What was my spoken question?", "history": [{"question": "Spoken question", "reply": "Spoken answer"}]}
+    assert client.post("/voice/reply", json=payload).status_code == 403
+    response = client.post("/voice/reply", json=payload, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["reply"] == "A real response is provided by the configured test provider."
+    assert provider.last_history == [
+        {"role": "user", "content": "Spoken question"},
+        {"role": "assistant", "content": "Spoken answer"},
+        {"role": "user", "content": payload["text"]},
+    ]
+    assert client.get("/conversations").json() == original_chats
+    assert client.get(messages_url).json() == original_messages
+    assert client.post("/voice/reply", json={"text": "   "}, headers=headers).status_code == 422
 
 
 def test_voice_features_validate_audio_and_return_provider_results(client: TestClient) -> None:

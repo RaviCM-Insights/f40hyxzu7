@@ -1,35 +1,17 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Personal AI Workspace",
-  description: "A private assistant for your conversations, memories, and documents.",
+  title: "Personal AI Trading Academy",
+  description: "Private Forex trading education platform with progressive roadmap, knowledge books, candlestick library, quantitative risk calculators, learning lab, and AI tutoring.",
   referrer: "no-referrer",
-  openGraph: {
-    title: "Personal AI Workspace",
-    description: "A private assistant for your conversations, memories, and documents.",
-  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );
 }
+
